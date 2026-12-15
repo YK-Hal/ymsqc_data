@@ -1,0 +1,1985 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>クイズ正誤記録</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overscroll-behavior-y: none;
+    }
+
+    .table-scroll::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 5px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    .active-cell {
+      outline: 3px solid #2563eb !important;
+      outline-offset: -3px;
+      background-color: #eff6ff !important;
+      z-index: 15;
+    }
+
+    @keyframes pop-in {
+      0% { transform: scale(0.6); opacity: 0.3; }
+      70% { transform: scale(1.15); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .symbol-pop {
+      display: inline-block;
+      animation: pop-in 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.32s ease-in-out;
+    }
+
+    .sticky-left-shadow {
+      box-shadow: 3px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+    .sticky-right-shadow {
+      box-shadow: -3px 0 6px -2px rgba(15, 23, 42, 0.08);
+    }
+    .sticky-bottom-shadow {
+      box-shadow: 0 -3px 6px -2px rgba(15, 23, 42, 0.08);
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col selection:bg-blue-200">
+
+  <!-- パスワードロック画面（解除するまでデータの読み込み・表示を完全ブロック） -->
+  <div id="lock-screen" class="fixed inset-0 z-50 bg-slate-900 flex items-center justify-center p-4">
+    <div id="lock-card" class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 space-y-5">
+      <div class="flex flex-col items-center text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-blue-600 text-white flex items-center justify-center shadow-md">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold text-slate-900">クイズ正誤記録</h1>
+          <p class="text-xs text-slate-500 mt-0.5">部内データ保護のためパスワードを入力してください</p>
+        </div>
+      </div>
+
+      <form id="lock-form" class="space-y-3" autocomplete="off">
+        <div>
+          <label for="lock-password-input" class="block text-xs font-bold text-slate-600 mb-1">アクセスパスワード</label>
+          <div class="relative">
+            <input
+              id="lock-password-input"
+              type="password"
+              required
+              placeholder="パスワードを入力"
+              class="w-full pl-3.5 pr-11 py-2.5 rounded-xl border border-slate-300 focus:border-blue-600 focus:ring-2 focus:ring-blue-200 focus:outline-none text-sm font-bold text-slate-800 tracking-wide"
+            />
+            <button
+              id="toggle-password-visibility"
+              type="button"
+              title="パスワードを表示/非表示"
+              class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-slate-600 cursor-pointer"
+            >
+              <svg id="eye-icon-open" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              <svg id="eye-icon-closed" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3.98 8.223A10.477 10.477 0 001.934 12C3.226 16.338 7.244 19.5 12 19.5c.993 0 1.953-.138 2.863-.395M6.228 6.228A10.45 10.45 0 0112 4.5c4.756 0 8.773 3.162 10.065 7.498a10.523 10.523 0 01-4.293 5.774M6.228 6.228L3 3m3.228 3.228l3.65 3.65m7.894 7.894L21 21m-3.228-3.228l-3.65-3.65m0 0a3 3 0 10-4.243-4.243m4.242 4.242L9.88 9.88" />
+              </svg>
+            </button>
+          </div>
+          <p id="lock-error-msg" class="text-xs font-bold text-rose-600 mt-1.5 hidden">
+            パスワードが違います。もう一度確認してください。
+          </p>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-extrabold text-sm shadow-sm transition cursor-pointer"
+        >
+          ロック解除して開く
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- アプリ本体（ロック解除後に表示） -->
+  <div id="app-shell" class="hidden flex-1 flex-col min-h-screen">
+    <!-- 高さ42pxのスリムな1行ヘッダー -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 h-[42px] px-2 sm:px-4 flex items-center justify-between gap-1.5 shrink-0">
+      <!-- 左側：タイトル、選択位置、同期バッジ -->
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <span class="w-6 h-6 rounded-md bg-blue-600 text-white flex items-center justify-center font-black text-xs shrink-0 select-none">Q</span>
+        <h1 class="text-xs sm:text-sm font-extrabold text-slate-900 whitespace-nowrap">クイズ正誤記録</h1>
+
+        <!-- 選択中セル表示 -->
+        <div class="flex items-center gap-1 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md text-xs shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-blue-600 animate-pulse"></span>
+          <span id="cursor-indicator" class="font-bold text-blue-800">① Aさん</span>
+        </div>
+
+        <!-- クラウド同期ステータスバッジ -->
+        <div id="sync-badge" class="hidden lg:flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 shrink-0">
+          <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+          <span id="sync-label">待機中</span>
+        </div>
+      </div>
+
+      <!-- 右側：コンパクト操作ボタン群 -->
+      <div class="flex items-center gap-1 shrink-0">
+        <button
+          id="btn-add-member"
+          type="button"
+          class="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95 cursor-pointer"
+        >
+          <span class="text-blue-600 font-black">＋</span>メンバー
+        </button>
+
+        <button
+          id="btn-add-question"
+          type="button"
+          class="inline-flex items-center gap-0.5 px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95 cursor-pointer"
+        >
+          <span class="text-emerald-600 font-black">＋</span>問題
+        </button>
+
+        <button
+          id="btn-history-open"
+          type="button"
+          class="inline-flex items-center px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 transition active:scale-95 cursor-pointer"
+        >
+          履歴・通算
+        </button>
+
+        <button
+          id="btn-export-csv"
+          type="button"
+          class="inline-flex items-center px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 transition active:scale-95 cursor-pointer"
+        >
+          CSV
+        </button>
+
+        <button
+          id="btn-reset-open"
+          type="button"
+          class="inline-flex items-center px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 transition active:scale-95 cursor-pointer"
+        >
+          クリア
+        </button>
+
+        <button
+          id="btn-lock-now"
+          type="button"
+          title="画面をロックする"
+          class="inline-flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-lg text-[11px] sm:text-xs font-bold bg-slate-800 hover:bg-slate-900 text-white transition active:scale-95 cursor-pointer"
+        >
+          <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
+          </svg>
+          <span class="hidden sm:inline">ロック</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- メイン画面：正誤記録テーブル -->
+    <main class="flex-1 w-full px-2 sm:px-4 pt-3 pb-24 flex flex-col">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden flex flex-col">
+        <div id="table-scroll" class="table-scroll overflow-x-auto overflow-y-auto max-h-[calc(100vh-148px)] w-full relative">
+          <table class="w-full border-collapse text-center select-none">
+            <thead class="sticky top-0 z-20">
+              <tr id="table-head-row" class="bg-slate-100 border-b border-slate-200 text-slate-700">
+                <!-- JSで描画 -->
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-slate-200">
+              <!-- JSで描画 -->
+            </tbody>
+            <tfoot class="sticky bottom-0 z-20 sticky-bottom-shadow">
+              <tr id="table-foot-row" class="bg-slate-100 border-t-2 border-slate-300 text-slate-700">
+                <!-- 問題ごとの正答率行をJSで描画 -->
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+
+      <!-- 控えめな操作ヒント & サマリー -->
+      <div class="mt-2 px-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+        <div>
+          ※ メンバー名クリックで編集・並び替え ／ 問題番号クリックでメモ記入 ／ 選択中セル再クリックでトグル切替
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="mobile-sync-status" class="lg:hidden text-[10px] font-bold text-slate-500">ローカル保存</span>
+          <span id="summary-counter" class="font-semibold text-slate-500">3名 × 10問</span>
+        </div>
+      </div>
+    </main>
+
+    <!-- 下部固定：タッチ操作ボタン ＋ 小さな操作ガイドチップ -->
+    <div class="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur-md border-t border-slate-200 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] z-30">
+      <div class="max-w-3xl mx-auto px-2 sm:px-4 py-1.5 flex flex-col gap-1">
+        <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5">
+          <button
+            type="button"
+            data-input-action="○"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-extrabold text-xs sm:text-sm shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <span class="text-base leading-none">○</span>
+            <span>(1)</span>
+          </button>
+
+          <button
+            type="button"
+            data-input-action="❌"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-rose-600 hover:bg-rose-700 active:bg-rose-800 text-white font-extrabold text-xs sm:text-sm shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <span class="text-sm leading-none">❌</span>
+            <span>(2)</span>
+          </button>
+
+          <button
+            type="button"
+            data-input-action="-"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-slate-600 hover:bg-slate-700 active:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow-2xs transition active:scale-95 cursor-pointer"
+          >
+            <span class="text-base leading-none">-</span>
+            <span>(3)</span>
+          </button>
+
+          <button
+            type="button"
+            data-input-action="BACK"
+            class="flex items-center justify-center gap-1 py-2 px-2 rounded-lg bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer"
+          >
+            <span>戻る</span>
+            <span class="font-mono text-[11px] opacity-80">(BS)</span>
+          </button>
+        </div>
+
+        <!-- 操作ガイドチップ -->
+        <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[10px] text-slate-500">
+          <span class="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded"><kbd class="font-mono font-bold">1</kbd>: ○</span>
+          <span class="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded"><kbd class="font-mono font-bold">2</kbd>: ❌</span>
+          <span class="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded"><kbd class="font-mono font-bold">3・0・Space</kbd>: -</span>
+          <span class="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded"><kbd class="font-mono font-bold">BS</kbd>: 戻る</span>
+          <span class="bg-slate-100 border border-slate-200 px-1.5 py-0.2 rounded"><kbd class="font-mono font-bold">矢印キー</kbd>: 移動</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル1: メンバー追加・名前編集・並び替え -->
+  <div id="member-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 id="member-modal-title" class="text-base font-extrabold text-slate-900">メンバー編集</h2>
+        <button type="button" id="member-modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div>
+        <label for="member-name-field" class="block text-xs font-bold text-slate-600 mb-1">メンバー名</label>
+        <input
+          id="member-name-field"
+          type="text"
+          maxlength="20"
+          placeholder="例: D, 佐藤"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none font-bold text-slate-800"
+        />
+      </div>
+
+      <!-- 並び替えコントロール（既存メンバー編集時のみ表示） -->
+      <div id="member-order-controls" class="hidden flex items-center justify-between bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+        <span class="text-xs font-bold text-slate-600">表示順の移動</span>
+        <div class="flex items-center gap-1.5">
+          <button
+            id="member-move-up-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 disabled:opacity-40 cursor-pointer"
+          >
+            ↑ 上へ
+          </button>
+          <button
+            id="member-move-down-btn"
+            type="button"
+            class="px-2.5 py-1 rounded-lg text-xs font-bold bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 disabled:opacity-40 cursor-pointer"
+          >
+            ↓ 下へ
+          </button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between pt-1 gap-2">
+        <button
+          id="member-delete-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+        >
+          削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            id="member-cancel-btn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+          >
+            キャンセル
+          </button>
+          <button
+            id="member-save-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer"
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル2: 問題メモ編集 -->
+  <div id="question-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 id="question-modal-title" class="text-base font-extrabold text-slate-900">問題 ① メモ</h2>
+        <button type="button" id="question-modal-close" class="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">✕</button>
+      </div>
+      <div>
+        <label for="question-memo-field" class="block text-xs font-bold text-slate-600 mb-1">問題文・答え・ジャンルなどのメモ</label>
+        <textarea
+          id="question-memo-field"
+          rows="3"
+          maxlength="120"
+          placeholder="例: 地理 / 日本一深い湖は？ → 田沢湖"
+          class="w-full px-3 py-2 rounded-xl border border-slate-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 focus:outline-none text-sm text-slate-800"
+        ></textarea>
+      </div>
+      <div class="flex items-center justify-between pt-1 gap-2">
+        <button
+          id="question-delete-btn"
+          type="button"
+          class="px-3 py-2 rounded-xl text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer"
+        >
+          この列を削除
+        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button
+            id="question-cancel-btn"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+          >
+            キャンセル
+          </button>
+          <button
+            id="question-save-btn"
+            type="button"
+            class="px-4 py-2 rounded-xl text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition cursor-pointer"
+          >
+            保存
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル3: 履歴・通算成績 -->
+  <div id="history-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50 shrink-0">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">練習履歴 ＆ メンバー別通算成績</h2>
+          <p class="text-[11px] text-slate-500">練習回ごとの保存・復元と、全記録の累計ランキング</p>
+        </div>
+        <button type="button" id="history-modal-close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200 cursor-pointer">✕</button>
+      </div>
+
+      <div class="flex border-b border-slate-200 bg-white px-4 pt-2 gap-2 shrink-0">
+        <button
+          type="button"
+          id="tab-btn-stats"
+          class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700 transition cursor-pointer"
+        >
+          通算成績
+        </button>
+        <button
+          type="button"
+          id="tab-btn-archives"
+          class="px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition cursor-pointer"
+        >
+          練習履歴 (<span id="archive-count-badge">0</span>)
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- タブ1: 通算成績 -->
+        <div id="tab-panel-stats" class="space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-600 bg-indigo-50/70 border border-indigo-100 rounded-xl px-3.5 py-2.5">
+            <span>保存済みの全練習履歴 ＋ 現在の表の記録を名前別に自動合算しています</span>
+            <span id="stats-total-sessions" class="font-extrabold text-indigo-700 shrink-0 ml-2">計 1 セッション</span>
+          </div>
+
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-slate-100 border-b border-slate-200 text-slate-600 font-extrabold text-[11px] sm:text-xs">
+                  <th class="py-2.5 px-3 w-12 text-center">順位</th>
+                  <th class="py-2.5 px-3">メンバー名</th>
+                  <th class="py-2.5 px-3 text-right text-emerald-700">通算○</th>
+                  <th class="py-2.5 px-3 text-right text-rose-600">通算❌</th>
+                  <th class="py-2.5 px-3 text-right">回答数</th>
+                  <th class="py-2.5 px-3 text-right text-indigo-700">通算正答率</th>
+                </tr>
+              </thead>
+              <tbody id="cumulative-stats-body" class="divide-y divide-slate-200 bg-white">
+                <!-- JSで描画 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- タブ2: 練習履歴 -->
+        <div id="tab-panel-archives" class="hidden space-y-4">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
+            <div class="text-xs font-extrabold text-slate-800">現在の表を履歴としてアーカイブ保存</div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                id="archive-title-input"
+                type="text"
+                maxlength="40"
+                placeholder="例: 2026/12/14 例題練習"
+                class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs sm:text-sm font-bold focus:border-indigo-500 focus:outline-none"
+              />
+              <button
+                id="btn-save-archive"
+                type="button"
+                class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold transition cursor-pointer shrink-0"
+              >
+                この練習回を保存
+              </button>
+            </div>
+            <label class="flex items-center gap-2 text-[11px] text-slate-600 cursor-pointer select-none">
+              <input id="archive-clear-after-check" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>保存後に現在の表の○/❌をクリアして次のセットを始める</span>
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="text-xs font-extrabold text-slate-700">保存済みの練習履歴一覧</div>
+            <div id="archive-list-container" class="space-y-2">
+              <!-- JSで描画 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex justify-end shrink-0">
+        <button
+          type="button"
+          id="history-modal-close-bottom"
+          class="px-4 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 transition cursor-pointer"
+        >
+          閉じる
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- モーダル4: クリア確認ダイアログ -->
+  <div id="reset-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl border border-slate-200 space-y-4">
+      <div>
+        <h2 class="text-base font-extrabold text-slate-900">記録をクリアしますか？</h2>
+        <p class="text-xs text-slate-500 mt-1">保存済みのアーカイブ履歴は消えずに残ります。</p>
+      </div>
+      <div class="space-y-2">
+        <button
+          id="reset-scores-btn"
+          type="button"
+          class="w-full text-left px-3.5 py-2.5 rounded-xl border border-amber-200 bg-amber-50 hover:bg-amber-100 transition cursor-pointer"
+        >
+          <div class="font-bold text-xs sm:text-sm text-amber-900">現在の表の○/❌のみクリア（メンバー維持）</div>
+          <div class="text-[11px] text-amber-700">同じメンバーで次の問題セットを記録する時用</div>
+        </button>
+        <button
+          id="reset-all-btn"
+          type="button"
+          class="w-full text-left px-3.5 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 transition cursor-pointer"
+        >
+          <div class="font-bold text-xs sm:text-sm text-rose-900">現在の表を完全初期化（A・B・C / 10問に戻す）</div>
+          <div class="text-[11px] text-rose-700">メンバー構成も含めて初期状態にリセット</div>
+        </button>
+      </div>
+      <div class="flex justify-end">
+        <button
+          id="reset-cancel-btn"
+          type="button"
+          class="px-3.5 py-1.5 rounded-xl text-xs font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 transition cursor-pointer"
+        >
+          キャンセル
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- トースト通知 -->
+  <div id="toast" class="fixed top-12 right-3 bg-slate-900 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    メッセージ
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    (function () {
+      // アクセスパスワード＆セッションキー
+      const ACCESS_PASSWORD = 'ymsrqcdatax';
+      const UNLOCK_SESSION_KEY = 'quiz_club_unlocked_session_v1';
+      const LOCAL_SESSION_KEY = 'quiz_club_active_session_v4';
+      const LOCAL_ARCHIVES_KEY = 'quiz_club_archives_v4';
+
+      const CIRCLED_NUMS = [
+        '①','②','③','④','⑤','⑥','⑦','⑧','⑨','⑩',
+        '⑪','⑫','⑬','⑭','⑮','⑯','⑰','⑱','⑲','⑳',
+        '㉑','㉒','㉓','㉔','㉕','㉖','㉗','㉘','㉙','㉚',
+        '㉛','㉜','㉝','㉞','㉟','㊱','㊲','㊳','㊴','㊵',
+        '㊶','㊷','㊸','㊹','㊺','㊻','㊼','㊽','㊾','㊿'
+      ];
+
+      function getQuestionLabel(index) {
+        if (index >= 0 && index < CIRCLED_NUMS.length) {
+          return CIRCLED_NUMS[index];
+        }
+        return `(${index + 1})`;
+      }
+
+      function createDefaultState() {
+        const questions = [];
+        for (let i = 1; i <= 10; i++) {
+          questions.push({ id: `q_init_${i}`, memo: '' });
+        }
+        return {
+          members: [
+            { id: 'm_init_1', name: 'A' },
+            { id: 'm_init_2', name: 'B' },
+            { id: 'm_init_3', name: 'C' }
+          ],
+          questions,
+          records: {},
+          cursor: { mIdx: 0, qIdx: 0 },
+          updatedAt: Date.now()
+        };
+      }
+
+      function loadLocalSession() {
+        try {
+          const raw = localStorage.getItem(LOCAL_SESSION_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          if (
+            !parsed ||
+            !Array.isArray(parsed.members) ||
+            parsed.members.length === 0 ||
+            !Array.isArray(parsed.questions) ||
+            parsed.questions.length === 0 ||
+            typeof parsed.records !== 'object' ||
+            parsed.records === null
+          ) {
+            return createDefaultState();
+          }
+          const mIdx = Math.min(Math.max(0, Number(parsed.cursor?.mIdx) || 0), parsed.members.length - 1);
+          const qIdx = Math.min(Math.max(0, Number(parsed.cursor?.qIdx) || 0), parsed.questions.length - 1);
+          return {
+            members: parsed.members,
+            questions: parsed.questions,
+            records: parsed.records,
+            cursor: { mIdx, qIdx },
+            updatedAt: parsed.updatedAt || Date.now()
+          };
+        } catch (e) {
+          return createDefaultState();
+        }
+      }
+
+      function loadLocalArchives() {
+        try {
+          const raw = localStorage.getItem(LOCAL_ARCHIVES_KEY);
+          if (!raw) return [];
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      // アプリ状態（ロック解除まではデータ読み込み・同期を行わない）
+      let isUnlocked = false;
+      let isAppBooted = false;
+      let state = createDefaultState();
+      let archives = [];
+      let popCellKey = null;
+      let editingMemberIdx = null;
+      let editingQuestionIdx = null;
+
+      // Firebase関連状態
+      let db = null;
+      let auth = null;
+      let currentUser = null;
+      let isCloudConnected = false;
+      let isFirebaseInitialized = false;
+      let isApplyingRemoteUpdate = false;
+      const appId = typeof __app_id !== 'undefined' ? __app_id : 'quiz-club-default';
+      const clientInstanceId = Math.random().toString(36).slice(2, 10);
+
+      // ロック画面DOM
+      const lockScreen = document.getElementById('lock-screen');
+      const lockCard = document.getElementById('lock-card');
+      const lockForm = document.getElementById('lock-form');
+      const lockPasswordInput = document.getElementById('lock-password-input');
+      const lockErrorMsg = document.getElementById('lock-error-msg');
+      const togglePasswordBtn = document.getElementById('toggle-password-visibility');
+      const eyeIconOpen = document.getElementById('eye-icon-open');
+      const eyeIconClosed = document.getElementById('eye-icon-closed');
+      const appShell = document.getElementById('app-shell');
+
+      // アプリ本体DOM
+      const tableHeadRow = document.getElementById('table-head-row');
+      const tableBody = document.getElementById('table-body');
+      const tableFootRow = document.getElementById('table-foot-row');
+      const tableScroll = document.getElementById('table-scroll');
+      const cursorIndicator = document.getElementById('cursor-indicator');
+      const summaryCounter = document.getElementById('summary-counter');
+      const syncDot = document.getElementById('sync-dot');
+      const syncLabel = document.getElementById('sync-label');
+      const mobileSyncStatus = document.getElementById('mobile-sync-status');
+      const toastEl = document.getElementById('toast');
+
+      // モーダル要素
+      const memberModal = document.getElementById('member-modal');
+      const memberModalTitle = document.getElementById('member-modal-title');
+      const memberNameField = document.getElementById('member-name-field');
+      const memberOrderControls = document.getElementById('member-order-controls');
+      const memberMoveUpBtn = document.getElementById('member-move-up-btn');
+      const memberMoveDownBtn = document.getElementById('member-move-down-btn');
+      const memberDeleteBtn = document.getElementById('member-delete-btn');
+
+      const questionModal = document.getElementById('question-modal');
+      const questionModalTitle = document.getElementById('question-modal-title');
+      const questionMemoField = document.getElementById('question-memo-field');
+      const questionDeleteBtn = document.getElementById('question-delete-btn');
+
+      const historyModal = document.getElementById('history-modal');
+      const tabBtnStats = document.getElementById('tab-btn-stats');
+      const tabBtnArchives = document.getElementById('tab-btn-archives');
+      const tabPanelStats = document.getElementById('tab-panel-stats');
+      const tabPanelArchives = document.getElementById('tab-panel-archives');
+      const cumulativeStatsBody = document.getElementById('cumulative-stats-body');
+      const statsTotalSessions = document.getElementById('stats-total-sessions');
+      const archiveCountBadge = document.getElementById('archive-count-badge');
+      const archiveTitleInput = document.getElementById('archive-title-input');
+      const archiveClearAfterCheck = document.getElementById('archive-clear-after-check');
+      const archiveListContainer = document.getElementById('archive-list-container');
+
+      const resetModal = document.getElementById('reset-modal');
+
+      // パスワード表示/非表示切替
+      togglePasswordBtn.addEventListener('click', () => {
+        const isHidden = lockPasswordInput.type === 'password';
+        lockPasswordInput.type = isHidden ? 'text' : 'password';
+        eyeIconOpen.classList.toggle('hidden', isHidden);
+        eyeIconClosed.classList.toggle('hidden', !isHidden);
+        lockPasswordInput.focus();
+      });
+
+      // ロック解除処理（解除して初めてデータを読み込み・描画・クラウド接続する）
+      function unlockApplication() {
+        isUnlocked = true;
+        try {
+          sessionStorage.setItem(UNLOCK_SESSION_KEY, '1');
+        } catch (e) {}
+
+        lockErrorMsg.classList.add('hidden');
+        lockPasswordInput.value = '';
+        lockScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+        appShell.classList.add('flex');
+
+        if (!isAppBooted) {
+          isAppBooted = true;
+          state = loadLocalSession();
+          archives = loadLocalArchives();
+          updateArchiveBadge();
+          render(false);
+          initFirebaseSync();
+        } else {
+          render(false);
+        }
+      }
+
+      // 手動ロック処理
+      function lockApplication() {
+        isUnlocked = false;
+        try {
+          sessionStorage.removeItem(UNLOCK_SESSION_KEY);
+        } catch (e) {}
+
+        closeMemberModal();
+        closeQuestionModal();
+        closeHistoryModal();
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+
+        appShell.classList.add('hidden');
+        appShell.classList.remove('flex');
+        lockErrorMsg.classList.add('hidden');
+        lockPasswordInput.value = '';
+        lockPasswordInput.type = 'password';
+        eyeIconOpen.classList.remove('hidden');
+        eyeIconClosed.classList.add('hidden');
+        lockScreen.classList.remove('hidden');
+        setTimeout(() => lockPasswordInput.focus(), 40);
+      }
+
+      lockForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (lockPasswordInput.value === ACCESS_PASSWORD) {
+          unlockApplication();
+        } else {
+          lockErrorMsg.classList.remove('hidden');
+          lockCard.classList.remove('animate-shake');
+          void lockCard.offsetWidth;
+          lockCard.classList.add('animate-shake');
+          lockPasswordInput.select();
+        }
+      });
+
+      function updateSyncStatusUI(mode, text) {
+        syncLabel.textContent = text;
+        mobileSyncStatus.textContent = text;
+        syncDot.className = 'w-1.5 h-1.5 rounded-full ';
+        if (mode === 'cloud') {
+          syncDot.className += 'bg-emerald-500';
+        } else if (mode === 'local') {
+          syncDot.className += 'bg-amber-400';
+        } else {
+          syncDot.className += 'bg-blue-500 animate-ping';
+        }
+      }
+
+      function saveState() {
+        if (!isUnlocked) return;
+        state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(state));
+        } catch (e) {
+          console.warn('localStorage保存エラー:', e);
+        }
+
+        if (isCloudConnected && db && currentUser && !isApplyingRemoteUpdate) {
+          const activeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_sessions', 'active_session');
+          setDoc(activeDocRef, {
+            members: state.members,
+            questions: state.questions,
+            records: state.records,
+            updatedAt: state.updatedAt,
+            updatedBy: clientInstanceId
+          }).catch((err) => {
+            console.warn('Firestore同期書き込みエラー:', err);
+          });
+        }
+      }
+
+      function saveLocalArchives() {
+        try {
+          localStorage.setItem(LOCAL_ARCHIVES_KEY, JSON.stringify(archives));
+        } catch (e) {
+          console.warn('アーカイブlocalStorage保存エラー:', e);
+        }
+      }
+
+      // Firebase初期化・認証・リアルタイム購読（ロック解除後に1度だけ実行）
+      async function initFirebaseSync() {
+        if (isFirebaseInitialized) return;
+        isFirebaseInitialized = true;
+        updateSyncStatusUI('connecting', '同期接続中...');
+
+        try {
+          if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+            updateSyncStatusUI('local', 'ローカル保存');
+            return;
+          }
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          auth = getAuth(app);
+          db = getFirestore(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+
+          if (!currentUser) {
+            updateSyncStatusUI('local', 'ローカル保存');
+            return;
+          }
+
+          isCloudConnected = true;
+          updateSyncStatusUI('cloud', 'クラウド同期中');
+
+          const activeDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_sessions', 'active_session');
+          onSnapshot(
+            activeDocRef,
+            (snap) => {
+              if (!snap.exists()) {
+                saveState();
+                return;
+              }
+              const remote = snap.data();
+              if (!remote || remote.updatedBy === clientInstanceId) return;
+
+              if (Array.isArray(remote.members) && remote.members.length > 0 && Array.isArray(remote.questions) && remote.questions.length > 0) {
+                isApplyingRemoteUpdate = true;
+                state.members = remote.members;
+                state.questions = remote.questions;
+                state.records = remote.records || {};
+                state.cursor.mIdx = Math.min(state.cursor.mIdx, state.members.length - 1);
+                state.cursor.qIdx = Math.min(state.cursor.qIdx, state.questions.length - 1);
+                localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(state));
+                if (isUnlocked) render(false);
+                isApplyingRemoteUpdate = false;
+              }
+            },
+            (err) => {
+              console.warn('セッション購読エラー（ローカル継続）:', err);
+              isCloudConnected = false;
+              updateSyncStatusUI('local', 'ローカル保存');
+            }
+          );
+
+          const archivesColRef = collection(db, 'artifacts', appId, 'public', 'data', 'quiz_archives');
+          onSnapshot(
+            archivesColRef,
+            (snapshot) => {
+              const list = [];
+              snapshot.forEach((docSnap) => {
+                list.push({ id: docSnap.id, ...docSnap.data() });
+              });
+              list.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+              archives = list;
+              saveLocalArchives();
+              updateArchiveBadge();
+              if (isUnlocked && !historyModal.classList.contains('hidden')) {
+                renderCumulativeStats();
+                renderArchiveList();
+              }
+            },
+            (err) => {
+              console.warn('アーカイブ購読エラー:', err);
+            }
+          );
+        } catch (err) {
+          console.warn('Firebase初期化スキップ（ローカル保存モードで動作します）:', err);
+          isCloudConnected = false;
+          updateSyncStatusUI('local', 'ローカル保存');
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(text) {
+        if (!isUnlocked) return;
+        toastEl.textContent = text;
+        toastEl.classList.remove('opacity-0');
+        toastEl.classList.add('opacity-100');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove('opacity-100');
+          toastEl.classList.add('opacity-0');
+        }, 1800);
+      }
+
+      function cellKey(memberId, questionId) {
+        return `${memberId}__${questionId}`;
+      }
+
+      function isAnyModalOpen() {
+        return (
+          !memberModal.classList.contains('hidden') ||
+          !questionModal.classList.contains('hidden') ||
+          !historyModal.classList.contains('hidden') ||
+          !resetModal.classList.contains('hidden')
+        );
+      }
+
+      function ensureActiveCellVisible() {
+        const activeTd = tableBody.querySelector('.active-cell');
+        if (!activeTd || !tableScroll) return;
+
+        const containerRect = tableScroll.getBoundingClientRect();
+        const cellRect = activeTd.getBoundingClientRect();
+        const leftStickyOffset = 120;
+        const rightStickyOffset = 140;
+
+        if (cellRect.right > containerRect.right - rightStickyOffset) {
+          tableScroll.scrollLeft += cellRect.right - (containerRect.right - rightStickyOffset) + 20;
+        } else if (cellRect.left < containerRect.left + leftStickyOffset) {
+          tableScroll.scrollLeft -= (containerRect.left + leftStickyOffset) - cellRect.left + 20;
+        }
+      }
+
+      // テーブル全体（ヘッダー・メンバー行・問題ごとの正答率フッター行）を描画
+      function render(shouldScroll = false) {
+        tableHeadRow.innerHTML = '';
+
+        const thMember = document.createElement('th');
+        thMember.className =
+          'sticky left-0 z-20 bg-slate-100 px-3 py-2.5 text-left text-xs font-extrabold text-slate-600 min-w-[104px] sm:min-w-[124px] border-r border-slate-200 sticky-left-shadow';
+        thMember.textContent = 'メンバー';
+        tableHeadRow.appendChild(thMember);
+
+        state.questions.forEach((q, qIdx) => {
+          const th = document.createElement('th');
+          const isCurrentCol = state.cursor.qIdx === qIdx;
+          th.className = `px-1.5 py-2 min-w-[54px] sm:min-w-[60px] border-r border-slate-200 transition cursor-pointer group ${
+            isCurrentCol ? 'bg-blue-100/80 text-blue-800' : 'hover:bg-slate-200/70 text-slate-700'
+          }`;
+          th.title = q.memo ? `メモ: ${q.memo}（クリックで編集）` : 'クリックで問題メモを記入';
+
+          const wrapper = document.createElement('div');
+          wrapper.className = 'flex flex-col items-center justify-center relative';
+
+          const numSpan = document.createElement('span');
+          numSpan.className = 'text-sm sm:text-base font-extrabold leading-tight';
+          numSpan.textContent = getQuestionLabel(qIdx);
+          wrapper.appendChild(numSpan);
+
+          if (q.memo && q.memo.trim() !== '') {
+            const memoBadge = document.createElement('span');
+            memoBadge.className =
+              'mt-0.5 max-w-[50px] truncate text-[9px] font-bold px-1 rounded bg-amber-100 text-amber-800 border border-amber-300';
+            memoBadge.textContent = q.memo.trim();
+            wrapper.appendChild(memoBadge);
+          } else {
+            const hintDot = document.createElement('span');
+            hintDot.className =
+              'w-1 h-1 rounded-full bg-slate-300 opacity-0 group-hover:opacity-100 mt-0.5 transition';
+            wrapper.appendChild(hintDot);
+          }
+
+          th.appendChild(wrapper);
+          th.addEventListener('click', () => openQuestionModal(qIdx));
+          tableHeadRow.appendChild(th);
+        });
+
+        const thStats = document.createElement('th');
+        thStats.className =
+          'sticky right-0 z-20 bg-slate-100 px-2.5 py-2.5 text-center text-xs font-extrabold text-slate-600 min-w-[126px] sm:min-w-[144px] border-l border-slate-200 sticky-right-shadow';
+        thStats.innerHTML = `
+          <div class="grid grid-cols-3 gap-1 text-[11px]">
+            <span class="text-emerald-700">正解数</span>
+            <span class="text-rose-600">誤答数</span>
+            <span class="text-slate-700">正答率</span>
+          </div>
+        `;
+        tableHeadRow.appendChild(thStats);
+
+        tableBody.innerHTML = '';
+
+        // 全体合計用の集計変数
+        let totalCorrectAll = 0;
+        let totalWrongAll = 0;
+
+        state.members.forEach((member, mIdx) => {
+          const tr = document.createElement('tr');
+          const isCurrentRow = state.cursor.mIdx === mIdx;
+          tr.className = isCurrentRow ? 'bg-blue-50/30' : 'bg-white hover:bg-slate-50/70';
+
+          const tdName = document.createElement('td');
+          tdName.className = `sticky left-0 z-10 px-2.5 py-2 text-left border-r border-slate-200 sticky-left-shadow transition group ${
+            isCurrentRow ? 'bg-blue-50 text-blue-900' : 'bg-white text-slate-800'
+          }`;
+
+          const nameRow = document.createElement('div');
+          nameRow.className = 'flex items-center justify-between gap-1';
+
+          const nameBtn = document.createElement('button');
+          nameBtn.type = 'button';
+          nameBtn.className =
+            'font-extrabold text-sm sm:text-base truncate text-left hover:text-blue-600 transition cursor-pointer flex-1';
+          nameBtn.textContent = member.name;
+          nameBtn.title = 'クリックで名前変更・並び替え';
+          nameBtn.addEventListener('click', () => openMemberModal(mIdx));
+          nameRow.appendChild(nameBtn);
+
+          if (state.members.length > 1) {
+            const delMiniBtn = document.createElement('button');
+            delMiniBtn.type = 'button';
+            delMiniBtn.className =
+              'opacity-0 group-hover:opacity-100 focus:opacity-100 text-[10px] font-bold text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-1 py-0.5 rounded transition cursor-pointer';
+            delMiniBtn.textContent = '✕';
+            delMiniBtn.title = `${member.name}を削除`;
+            delMiniBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              deleteMemberByIndex(mIdx);
+            });
+            nameRow.appendChild(delMiniBtn);
+          }
+
+          tdName.appendChild(nameRow);
+          tr.appendChild(tdName);
+
+          let correctCount = 0;
+          let wrongCount = 0;
+
+          state.questions.forEach((q, qIdx) => {
+            const key = cellKey(member.id, q.id);
+            const val = state.records[key] || '';
+            if (val === '○') {
+              correctCount++;
+              totalCorrectAll++;
+            }
+            if (val === '❌') {
+              wrongCount++;
+              totalWrongAll++;
+            }
+
+            const isSelected = state.cursor.mIdx === mIdx && state.cursor.qIdx === qIdx;
+            const td = document.createElement('td');
+            td.className = `h-12 sm:h-13 border-r border-slate-200 text-lg sm:text-xl font-black transition cursor-pointer relative ${
+              isSelected ? 'active-cell' : 'hover:bg-blue-50/50'
+            }`;
+
+            if (val) {
+              const span = document.createElement('span');
+              if (popCellKey === key) {
+                span.className = 'symbol-pop';
+              }
+              if (val === '○') {
+                span.classList.add('text-emerald-600');
+                span.textContent = '○';
+              } else if (val === '❌') {
+                span.classList.add('text-rose-600', 'text-base', 'sm:text-lg');
+                span.textContent = '❌';
+              } else if (val === '-') {
+                span.classList.add('text-slate-400', 'font-bold');
+                span.textContent = '-';
+              }
+              td.appendChild(span);
+            }
+
+            td.addEventListener('click', () => {
+              if (state.cursor.mIdx === mIdx && state.cursor.qIdx === qIdx) {
+                cycleCellValue(mIdx, qIdx);
+              } else {
+                state.cursor.mIdx = mIdx;
+                state.cursor.qIdx = qIdx;
+                render(false);
+              }
+            });
+
+            tr.appendChild(td);
+          });
+
+          const answeredTotal = correctCount + wrongCount;
+          const accuracy = answeredTotal > 0 ? Math.round((correctCount / answeredTotal) * 100) : null;
+
+          const tdStats = document.createElement('td');
+          tdStats.className = `sticky right-0 z-10 px-2.5 py-2 border-l border-slate-200 sticky-right-shadow ${
+            isCurrentRow ? 'bg-blue-50' : 'bg-white'
+          }`;
+          tdStats.innerHTML = `
+            <div class="grid grid-cols-3 gap-1 items-center text-xs sm:text-sm font-extrabold">
+              <span class="text-emerald-600">${correctCount}</span>
+              <span class="text-rose-600">${wrongCount}</span>
+              <span class="text-slate-700 font-bold text-xs">${accuracy !== null ? accuracy + '%' : '-'}</span>
+            </div>
+          `;
+          tr.appendChild(tdStats);
+
+          tableBody.appendChild(tr);
+        });
+
+        // メンバー追加クイック行
+        const addTr = document.createElement('tr');
+        addTr.className = 'bg-slate-50/70 hover:bg-slate-100/80 transition';
+
+        const addTdLeft = document.createElement('td');
+        addTdLeft.className =
+          'sticky left-0 z-10 bg-slate-50 px-2.5 py-1.5 text-left border-r border-slate-200 sticky-left-shadow';
+        const addRowBtn = document.createElement('button');
+        addRowBtn.type = 'button';
+        addRowBtn.className =
+          'text-xs font-bold text-blue-600 hover:text-blue-800 flex items-center gap-1 cursor-pointer';
+        addRowBtn.innerHTML = '<span>＋</span><span>メンバー追加</span>';
+        addRowBtn.addEventListener('click', () => openMemberModal(null));
+        addTdLeft.appendChild(addRowBtn);
+        addTr.appendChild(addTdLeft);
+
+        const addTdSpan = document.createElement('td');
+        addTdSpan.colSpan = state.questions.length;
+        addTdSpan.className = 'border-r border-slate-200';
+        addTr.appendChild(addTdSpan);
+
+        const addTdRight = document.createElement('td');
+        addTdRight.className =
+          'sticky right-0 z-10 bg-slate-50 border-l border-slate-200 sticky-right-shadow';
+        addTr.appendChild(addTdRight);
+
+        tableBody.appendChild(addTr);
+
+        // ------------------------------------------------------------
+        // テーブル最下部（tfoot）：問題ごとの正答率集計行
+        // ------------------------------------------------------------
+        tableFootRow.innerHTML = '';
+
+        const tfLabel = document.createElement('td');
+        tfLabel.className =
+          'sticky left-0 z-20 bg-slate-100 px-3 py-2 text-left text-xs font-extrabold text-slate-700 border-r border-slate-200 sticky-left-shadow';
+        tfLabel.innerHTML = `
+          <div class="flex flex-col leading-tight">
+            <span>正答率</span>
+            <span class="text-[9px] font-medium text-slate-400">問題別 (○/回答)</span>
+          </div>
+        `;
+        tableFootRow.appendChild(tfLabel);
+
+        state.questions.forEach((q, qIdx) => {
+          let qCorrect = 0;
+          let qWrong = 0;
+
+          state.members.forEach((m) => {
+            const val = state.records[cellKey(m.id, q.id)];
+            if (val === '○') qCorrect += 1;
+            else if (val === '❌') qWrong += 1;
+          });
+
+          const qAnswered = qCorrect + qWrong;
+          const qRate = qAnswered > 0 ? Math.round((qCorrect / qAnswered) * 100) : null;
+          const isCurrentCol = state.cursor.qIdx === qIdx;
+
+          const tdRate = document.createElement('td');
+          tdRate.className = `px-1 py-1.5 border-r border-slate-200 align-middle transition ${
+            isCurrentCol ? 'bg-blue-100/70' : 'bg-slate-100'
+          }`;
+
+          if (qRate === null) {
+            tdRate.innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-tight">
+                <span class="text-xs font-bold text-slate-400">-</span>
+                <span class="text-[9px] text-slate-400">0/0</span>
+              </div>
+            `;
+          } else {
+            // 80%以上（高正答率）はエメラルド系、30%以下（難問）はローズ系、それ以外はインディゴ・スレート系で色分け
+            let badgeClass = 'bg-slate-200/80 text-slate-800 border-slate-300';
+            if (qRate >= 80) {
+              badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-300';
+            } else if (qRate <= 30) {
+              badgeClass = 'bg-rose-100 text-rose-800 border-rose-300';
+            } else {
+              badgeClass = 'bg-indigo-50 text-indigo-800 border-indigo-200';
+            }
+
+            tdRate.innerHTML = `
+              <div class="flex flex-col items-center justify-center leading-tight gap-0.5">
+                <span class="inline-block px-1.5 py-0.5 rounded text-[11px] font-black border ${badgeClass}">
+                  ${qRate}%
+                </span>
+                <span class="text-[9px] font-bold text-slate-500">${qCorrect}/${qAnswered}</span>
+              </div>
+            `;
+          }
+
+          tableFootRow.appendChild(tdRate);
+        });
+
+        // 右下コーナーセル：全体合算サマリー
+        const overallAnswered = totalCorrectAll + totalWrongAll;
+        const overallRate = overallAnswered > 0 ? Math.round((totalCorrectAll / overallAnswered) * 100) : null;
+
+        const tfOverall = document.createElement('td');
+        tfOverall.className =
+          'sticky right-0 z-20 bg-slate-100 px-2.5 py-1.5 border-l border-slate-200 sticky-right-shadow';
+        tfOverall.innerHTML = `
+          <div class="grid grid-cols-3 gap-1 items-center text-xs font-black">
+            <span class="text-emerald-700">${totalCorrectAll}</span>
+            <span class="text-rose-600">${totalWrongAll}</span>
+            <span class="text-indigo-700 text-[11px]">${overallRate !== null ? overallRate + '%' : '-'}</span>
+          </div>
+        `;
+        tableFootRow.appendChild(tfOverall);
+
+        // ヘッダーインジケーター＆サマリー更新
+        const activeMember = state.members[state.cursor.mIdx];
+        const qLabel = getQuestionLabel(state.cursor.qIdx);
+        cursorIndicator.textContent = `${qLabel} ${activeMember ? activeMember.name + 'さん' : ''}`;
+        summaryCounter.textContent = `${state.members.length}名 × ${state.questions.length}問`;
+
+        popCellKey = null;
+
+        if (shouldScroll) {
+          requestAnimationFrame(ensureActiveCellVisible);
+        }
+      }
+
+      function recordValueAndAdvance(symbol) {
+        if (!isUnlocked) return;
+        const member = state.members[state.cursor.mIdx];
+        const question = state.questions[state.cursor.qIdx];
+        if (!member || !question) return;
+
+        const key = cellKey(member.id, question.id);
+        state.records[key] = symbol;
+        popCellKey = key;
+
+        if (state.cursor.mIdx < state.members.length - 1) {
+          state.cursor.mIdx += 1;
+        } else {
+          state.cursor.mIdx = 0;
+          if (state.cursor.qIdx < state.questions.length - 1) {
+            state.cursor.qIdx += 1;
+          } else {
+            state.questions.push({
+              id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+              memo: ''
+            });
+            state.cursor.qIdx = state.questions.length - 1;
+          }
+        }
+
+        saveState();
+        render(true);
+      }
+
+      function cycleCellValue(mIdx, qIdx) {
+        if (!isUnlocked) return;
+        const member = state.members[mIdx];
+        const question = state.questions[qIdx];
+        if (!member || !question) return;
+
+        const key = cellKey(member.id, question.id);
+        const current = state.records[key] || '';
+        const order = ['', '○', '❌', '-'];
+        const nextVal = order[(order.indexOf(current) + 1) % order.length];
+
+        if (nextVal === '') {
+          delete state.records[key];
+        } else {
+          state.records[key] = nextVal;
+          popCellKey = key;
+        }
+
+        saveState();
+        render(false);
+      }
+
+      function handleBackspaceOrDelete() {
+        if (!isUnlocked) return;
+        const curMember = state.members[state.cursor.mIdx];
+        const curQuestion = state.questions[state.cursor.qIdx];
+        if (!curMember || !curQuestion) return;
+
+        const curKey = cellKey(curMember.id, curQuestion.id);
+        if (state.records[curKey]) {
+          delete state.records[curKey];
+          saveState();
+          render(true);
+          return;
+        }
+
+        let prevM = state.cursor.mIdx;
+        let prevQ = state.cursor.qIdx;
+
+        if (prevM > 0) {
+          prevM -= 1;
+        } else if (prevQ > 0) {
+          prevQ -= 1;
+          prevM = state.members.length - 1;
+        } else {
+          return;
+        }
+
+        state.cursor.mIdx = prevM;
+        state.cursor.qIdx = prevQ;
+
+        const prevMember = state.members[prevM];
+        const prevQuestion = state.questions[prevQ];
+        const prevKey = cellKey(prevMember.id, prevQuestion.id);
+        delete state.records[prevKey];
+
+        saveState();
+        render(true);
+      }
+
+      function moveCursorByArrow(direction) {
+        if (!isUnlocked) return;
+        if (direction === 'ArrowUp') {
+          if (state.cursor.mIdx > 0) state.cursor.mIdx -= 1;
+        } else if (direction === 'ArrowDown') {
+          if (state.cursor.mIdx < state.members.length - 1) state.cursor.mIdx += 1;
+        } else if (direction === 'ArrowLeft') {
+          if (state.cursor.qIdx > 0) state.cursor.qIdx -= 1;
+        } else if (direction === 'ArrowRight') {
+          if (state.cursor.qIdx < state.questions.length - 1) {
+            state.cursor.qIdx += 1;
+          } else {
+            addQuestionColumn(true);
+            return;
+          }
+        }
+        render(true);
+      }
+
+      function addQuestionColumn(moveToNew = false) {
+        state.questions.push({
+          id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          memo: ''
+        });
+        if (moveToNew) {
+          state.cursor.qIdx = state.questions.length - 1;
+        }
+        saveState();
+        render(true);
+        showToast(`${getQuestionLabel(state.questions.length - 1)} を追加しました`);
+      }
+
+      function deleteMemberByIndex(mIdx) {
+        if (state.members.length <= 1) {
+          showToast('メンバーは最低1名必要です');
+          return;
+        }
+        const removed = state.members[mIdx];
+        state.members.splice(mIdx, 1);
+
+        Object.keys(state.records).forEach((k) => {
+          if (k.startsWith(`${removed.id}__`)) {
+            delete state.records[k];
+          }
+        });
+
+        if (state.cursor.mIdx >= state.members.length) {
+          state.cursor.mIdx = state.members.length - 1;
+        }
+        saveState();
+        render(false);
+        showToast(`${removed.name}を削除しました`);
+      }
+
+      function updateMemberOrderButtons() {
+        if (editingMemberIdx === null) return;
+        memberMoveUpBtn.disabled = editingMemberIdx <= 0;
+        memberMoveDownBtn.disabled = editingMemberIdx >= state.members.length - 1;
+      }
+
+      function moveEditingMember(delta) {
+        if (editingMemberIdx === null) return;
+        const targetIdx = editingMemberIdx + delta;
+        if (targetIdx < 0 || targetIdx >= state.members.length) return;
+
+        // 現在の入力欄の名前も反映しつつ入れ替え
+        const currentTyped = memberNameField.value.trim();
+        if (currentTyped) {
+          state.members[editingMemberIdx].name = currentTyped;
+        }
+
+        const temp = state.members[editingMemberIdx];
+        state.members[editingMemberIdx] = state.members[targetIdx];
+        state.members[targetIdx] = temp;
+
+        if (state.cursor.mIdx === editingMemberIdx) {
+          state.cursor.mIdx = targetIdx;
+        } else if (state.cursor.mIdx === targetIdx) {
+          state.cursor.mIdx = editingMemberIdx;
+        }
+
+        editingMemberIdx = targetIdx;
+        updateMemberOrderButtons();
+        saveState();
+        render(false);
+      }
+
+      function openMemberModal(mIdx) {
+        editingMemberIdx = mIdx;
+        if (mIdx === null) {
+          memberModalTitle.textContent = 'メンバーを追加';
+          const nextAlpha = String.fromCharCode(65 + (state.members.length % 26));
+          memberNameField.value = nextAlpha;
+          memberOrderControls.classList.add('hidden');
+          memberDeleteBtn.classList.add('hidden');
+        } else {
+          memberModalTitle.textContent = 'メンバー編集・並び替え';
+          memberNameField.value = state.members[mIdx].name;
+          memberOrderControls.classList.remove('hidden');
+          updateMemberOrderButtons();
+          if (state.members.length > 1) {
+            memberDeleteBtn.classList.remove('hidden');
+          } else {
+            memberDeleteBtn.classList.add('hidden');
+          }
+        }
+        memberModal.classList.remove('hidden');
+        memberModal.classList.add('flex');
+        setTimeout(() => {
+          memberNameField.focus();
+          memberNameField.select();
+        }, 30);
+      }
+
+      function closeMemberModal() {
+        memberModal.classList.add('hidden');
+        memberModal.classList.remove('flex');
+      }
+
+      function saveMemberFromModal() {
+        const trimmed = memberNameField.value.trim();
+        if (!trimmed) {
+          showToast('名前を入力してください');
+          return;
+        }
+        if (editingMemberIdx === null) {
+          state.members.push({
+            id: `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: trimmed
+          });
+          showToast(`${trimmed}を追加しました`);
+        } else {
+          state.members[editingMemberIdx].name = trimmed;
+          showToast('メンバー名を更新しました');
+        }
+        closeMemberModal();
+        saveState();
+        render(false);
+      }
+
+      function openQuestionModal(qIdx) {
+        editingQuestionIdx = qIdx;
+        questionModalTitle.textContent = `問題 ${getQuestionLabel(qIdx)} のメモ`;
+        questionMemoField.value = state.questions[qIdx].memo || '';
+        if (state.questions.length > 1) {
+          questionDeleteBtn.classList.remove('hidden');
+        } else {
+          questionDeleteBtn.classList.add('hidden');
+        }
+        questionModal.classList.remove('hidden');
+        questionModal.classList.add('flex');
+        setTimeout(() => questionMemoField.focus(), 30);
+      }
+
+      function closeQuestionModal() {
+        questionModal.classList.add('hidden');
+        questionModal.classList.remove('flex');
+      }
+
+      function saveQuestionFromModal() {
+        if (editingQuestionIdx === null) return;
+        state.questions[editingQuestionIdx].memo = questionMemoField.value.trim();
+        closeQuestionModal();
+        saveState();
+        render(false);
+        showToast('メモを保存しました');
+      }
+
+      function deleteQuestionFromModal() {
+        if (editingQuestionIdx === null || state.questions.length <= 1) return;
+        const removedQ = state.questions[editingQuestionIdx];
+        state.questions.splice(editingQuestionIdx, 1);
+
+        Object.keys(state.records).forEach((k) => {
+          if (k.endsWith(`__${removedQ.id}`)) {
+            delete state.records[k];
+          }
+        });
+
+        if (state.cursor.qIdx >= state.questions.length) {
+          state.cursor.qIdx = state.questions.length - 1;
+        }
+        closeQuestionModal();
+        saveState();
+        render(false);
+        showToast('問題列を削除しました');
+      }
+
+      function updateArchiveBadge() {
+        archiveCountBadge.textContent = archives.length;
+      }
+
+      function switchHistoryTab(tabName) {
+        if (tabName === 'stats') {
+          tabBtnStats.className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700 transition cursor-pointer';
+          tabBtnArchives.className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition cursor-pointer';
+          tabPanelStats.classList.remove('hidden');
+          tabPanelArchives.classList.add('hidden');
+          renderCumulativeStats();
+        } else {
+          tabBtnArchives.className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-indigo-600 text-indigo-700 transition cursor-pointer';
+          tabBtnStats.className = 'px-3.5 py-2 text-xs font-extrabold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition cursor-pointer';
+          tabPanelArchives.classList.remove('hidden');
+          tabPanelStats.classList.add('hidden');
+          renderArchiveList();
+        }
+      }
+
+      function renderCumulativeStats() {
+        const statsMap = new Map();
+
+        const accumulateSession = (sessionObj) => {
+          if (!sessionObj || !Array.isArray(sessionObj.members) || !Array.isArray(sessionObj.questions)) return;
+          const recs = sessionObj.records || {};
+          sessionObj.members.forEach((m) => {
+            const name = (m.name || '').trim();
+            if (!name) return;
+            if (!statsMap.has(name)) {
+              statsMap.set(name, { name, ok: 0, ng: 0, skip: 0 });
+            }
+            const entry = statsMap.get(name);
+            sessionObj.questions.forEach((q) => {
+              const val = recs[cellKey(m.id, q.id)];
+              if (val === '○') entry.ok += 1;
+              else if (val === '❌') entry.ng += 1;
+              else if (val === '-') entry.skip += 1;
+            });
+          });
+        };
+
+        archives.forEach(accumulateSession);
+        accumulateSession(state);
+
+        const rows = Array.from(statsMap.values()).map((item) => {
+          const answered = item.ok + item.ng;
+          const rate = answered > 0 ? (item.ok / answered) * 100 : -1;
+          return { ...item, answered, rate };
+        });
+
+        rows.sort((a, b) => {
+          if (b.rate !== a.rate) return b.rate - a.rate;
+          return b.ok - a.ok;
+        });
+
+        statsTotalSessions.textContent = `計 ${archives.length + 1} セッション合算`;
+        cumulativeStatsBody.innerHTML = '';
+
+        if (rows.length === 0) {
+          cumulativeStatsBody.innerHTML = `
+            <tr>
+              <td colspan="6" class="py-6 text-center text-slate-400 text-xs">集計対象のデータがまだありません</td>
+            </tr>
+          `;
+          return;
+        }
+
+        rows.forEach((r, idx) => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-50';
+          const rankBadge =
+            idx === 0 && r.answered > 0
+              ? '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-amber-100 text-amber-800 font-black text-[11px]">1</span>'
+              : idx === 1 && r.answered > 0
+              ? '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-200 text-slate-700 font-black text-[11px]">2</span>'
+              : idx === 2 && r.answered > 0
+              ? '<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-orange-100 text-orange-800 font-black text-[11px]">3</span>'
+              : `<span class="text-slate-400 font-bold text-xs">${idx + 1}</span>`;
+
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 text-center">${rankBadge}</td>
+            <td class="py-2.5 px-3 font-extrabold text-slate-800">${escapeHtml(r.name)}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-emerald-600">${r.ok}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-rose-600">${r.ng}</td>
+            <td class="py-2.5 px-3 text-right font-semibold text-slate-600">${r.answered}</td>
+            <td class="py-2.5 px-3 text-right font-black text-indigo-700">${r.rate >= 0 ? r.rate.toFixed(1) + '%' : '-'}</td>
+          `;
+          cumulativeStatsBody.appendChild(tr);
+        });
+      }
+
+      function renderArchiveList() {
+        archiveListContainer.innerHTML = '';
+        if (archives.length === 0) {
+          archiveListContainer.innerHTML = `
+            <div class="text-center py-6 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+              まだ保存された練習履歴はありません。上のフォームから現在の記録を保存できます。
+            </div>
+          `;
+          return;
+        }
+
+        archives.forEach((arc) => {
+          const card = document.createElement('div');
+          card.className = 'p-3 rounded-xl border border-slate-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-2.5';
+
+          const dateLabel = arc.dateStr || new Date(arc.createdAt || Date.now()).toLocaleString('ja-JP');
+          const memberNames = (arc.members || []).map((m) => m.name).join('・');
+          const qCount = (arc.questions || []).length;
+
+          const infoDiv = document.createElement('div');
+          infoDiv.className = 'min-w-0';
+          infoDiv.innerHTML = `
+            <div class="font-extrabold text-xs sm:text-sm text-slate-900 truncate">${escapeHtml(arc.title || '無題の練習回')}</div>
+            <div class="text-[11px] text-slate-500 mt-0.5 flex flex-wrap gap-x-2">
+              <span>${escapeHtml(dateLabel)}</span>
+              <span>／ ${qCount}問</span>
+              <span>／ 参加: ${escapeHtml(memberNames)}</span>
+            </div>
+          `;
+
+          const btnGroup = document.createElement('div');
+          btnGroup.className = 'flex items-center gap-1.5 shrink-0';
+
+          const loadBtn = document.createElement('button');
+          loadBtn.type = 'button';
+          loadBtn.className = 'px-2.5 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-[11px] font-bold transition cursor-pointer';
+          loadBtn.textContent = '表に復元';
+          loadBtn.addEventListener('click', () => restoreArchiveToActive(arc));
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'px-2 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-[11px] font-bold transition cursor-pointer';
+          delBtn.textContent = '削除';
+          delBtn.addEventListener('click', () => deleteArchiveById(arc.id));
+
+          btnGroup.appendChild(loadBtn);
+          btnGroup.appendChild(delBtn);
+
+          card.appendChild(infoDiv);
+          card.appendChild(btnGroup);
+          archiveListContainer.appendChild(card);
+        });
+      }
+
+      async function saveCurrentToArchive() {
+        const now = new Date();
+        const defaultTitle = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} 例題練習`;
+        const title = archiveTitleInput.value.trim() || defaultTitle;
+        const archiveId = `arc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+        const newArchive = {
+          id: archiveId,
+          title,
+          dateStr: now.toLocaleString('ja-JP', {
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit'
+          }),
+          createdAt: Date.now(),
+          members: JSON.parse(JSON.stringify(state.members)),
+          questions: JSON.parse(JSON.stringify(state.questions)),
+          records: JSON.parse(JSON.stringify(state.records))
+        };
+
+        archives.unshift(newArchive);
+        saveLocalArchives();
+        updateArchiveBadge();
+
+        if (isCloudConnected && db && currentUser) {
+          try {
+            const arcDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_archives', archiveId);
+            await setDoc(arcDocRef, newArchive);
+          } catch (e) {
+            console.warn('アーカイブクラウド保存エラー:', e);
+          }
+        }
+
+        archiveTitleInput.value = '';
+        if (archiveClearAfterCheck.checked) {
+          state.records = {};
+          state.cursor = { mIdx: 0, qIdx: 0 };
+          saveState();
+          render(true);
+        }
+
+        renderArchiveList();
+        renderCumulativeStats();
+        showToast(`「${title}」を履歴に保存しました`);
+      }
+
+      function restoreArchiveToActive(arc) {
+        if (!arc || !Array.isArray(arc.members) || !Array.isArray(arc.questions)) return;
+        state.members = JSON.parse(JSON.stringify(arc.members));
+        state.questions = JSON.parse(JSON.stringify(arc.questions));
+        state.records = JSON.parse(JSON.stringify(arc.records || {}));
+        state.cursor = { mIdx: 0, qIdx: 0 };
+        saveState();
+        render(true);
+        closeHistoryModal();
+        showToast(`「${arc.title}」を表に復元しました`);
+      }
+
+      async function deleteArchiveById(archiveId) {
+        archives = archives.filter((a) => a.id !== archiveId);
+        saveLocalArchives();
+        updateArchiveBadge();
+        renderArchiveList();
+        renderCumulativeStats();
+
+        if (isCloudConnected && db && currentUser) {
+          try {
+            const arcDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'quiz_archives', archiveId);
+            await deleteDoc(arcDocRef);
+          } catch (e) {
+            console.warn('アーカイブ削除エラー:', e);
+          }
+        }
+        showToast('履歴を削除しました');
+      }
+
+      function openHistoryModal() {
+        const now = new Date();
+        archiveTitleInput.placeholder = `例: ${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} 例題練習`;
+        updateArchiveBadge();
+        switchHistoryTab('stats');
+        historyModal.classList.remove('hidden');
+        historyModal.classList.add('flex');
+      }
+
+      function closeHistoryModal() {
+        historyModal.classList.add('hidden');
+        historyModal.classList.remove('flex');
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      // CSVエクスポート（問題ごとの正答率行も含めて出力）
+      function exportCSV() {
+        const escapeCsv = (str) => `"${String(str ?? '').replace(/"/g, '""')}"`;
+        const rows = [];
+
+        const header = ['メンバー'];
+        state.questions.forEach((q, idx) => {
+          const label = getQuestionLabel(idx);
+          header.push(q.memo ? `${label} (${q.memo})` : label);
+        });
+        header.push('正解数', '誤答数', '正答率(%)');
+        rows.push(header.map(escapeCsv).join(','));
+
+        let totalOkAll = 0;
+        let totalNgAll = 0;
+
+        state.members.forEach((member) => {
+          const row = [member.name];
+          let ok = 0;
+          let ng = 0;
+
+          state.questions.forEach((q) => {
+            const val = state.records[cellKey(member.id, q.id)] || '';
+            if (val === '○') {
+              ok++;
+              totalOkAll++;
+            }
+            if (val === '❌') {
+              ng++;
+              totalNgAll++;
+            }
+            row.push(val);
+          });
+
+          const total = ok + ng;
+          const rate = total > 0 ? `${Math.round((ok / total) * 100)}%` : '-';
+          row.push(ok, ng, rate);
+          rows.push(row.map(escapeCsv).join(','));
+        });
+
+        // 問題ごとの正答率行をCSV末尾に追加
+        const qRateRow = ['問題別正答率'];
+        state.questions.forEach((q) => {
+          let qOk = 0;
+          let qNg = 0;
+          state.members.forEach((m) => {
+            const val = state.records[cellKey(m.id, q.id)];
+            if (val === '○') qOk++;
+            else if (val === '❌') qNg++;
+          });
+          const qTotal = qOk + qNg;
+          qRateRow.push(qTotal > 0 ? `${Math.round((qOk / qTotal) * 100)}% (${qOk}/${qTotal})` : '-');
+        });
+        const overallTotal = totalOkAll + totalNgAll;
+        qRateRow.push(totalOkAll, totalNgAll, overallTotal > 0 ? `${Math.round((totalOkAll / overallTotal) * 100)}%` : '-');
+        rows.push(qRateRow.map(escapeCsv).join(','));
+
+        const csvContent = '\uFEFF' + rows.join('\r\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const dateStr = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `クイズ正誤記録_${dateStr}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('CSVをダウンロードしました');
+      }
+
+      // キーボードショートカット制御（ロック中は一切反応させない）
+      document.addEventListener('keydown', (e) => {
+        if (!isUnlocked) return;
+
+        if (isAnyModalOpen()) {
+          if (e.key === 'Escape') {
+            closeMemberModal();
+            closeQuestionModal();
+            closeHistoryModal();
+            resetModal.classList.add('hidden');
+            resetModal.classList.remove('flex');
+          } else if (e.key === 'Enter' && !memberModal.classList.contains('hidden')) {
+            e.preventDefault();
+            saveMemberFromModal();
+          }
+          return;
+        }
+
+        const activeTag = document.activeElement?.tagName;
+        if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
+        if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+        if (e.key === '1' || e.code === 'Numpad1') {
+          e.preventDefault();
+          recordValueAndAdvance('○');
+          return;
+        }
+
+        if (e.key === '2' || e.code === 'Numpad2') {
+          e.preventDefault();
+          recordValueAndAdvance('❌');
+          return;
+        }
+
+        if (e.key === '3' || e.code === 'Numpad3' || e.key === '0' || e.code === 'Numpad0' || e.code === 'Space') {
+          e.preventDefault();
+          recordValueAndAdvance('-');
+          return;
+        }
+
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          e.preventDefault();
+          handleBackspaceOrDelete();
+          return;
+        }
+
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+          e.preventDefault();
+          moveCursorByArrow(e.key);
+        }
+      });
+
+      // ヘッダーボタンイベント
+      document.getElementById('btn-add-member').addEventListener('click', () => openMemberModal(null));
+      document.getElementById('btn-add-question').addEventListener('click', () => addQuestionColumn(true));
+      document.getElementById('btn-history-open').addEventListener('click', openHistoryModal);
+      document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+      document.getElementById('btn-lock-now').addEventListener('click', lockApplication);
+
+      // 履歴・通算モーダルイベント
+      document.getElementById('history-modal-close').addEventListener('click', closeHistoryModal);
+      document.getElementById('history-modal-close-bottom').addEventListener('click', closeHistoryModal);
+      tabBtnStats.addEventListener('click', () => switchHistoryTab('stats'));
+      tabBtnArchives.addEventListener('click', () => switchHistoryTab('archives'));
+      document.getElementById('btn-save-archive').addEventListener('click', saveCurrentToArchive);
+
+      // クリアモーダルイベント
+      document.getElementById('btn-reset-open').addEventListener('click', () => {
+        resetModal.classList.remove('hidden');
+        resetModal.classList.add('flex');
+      });
+      document.getElementById('reset-cancel-btn').addEventListener('click', () => {
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+      });
+      document.getElementById('reset-scores-btn').addEventListener('click', () => {
+        state.records = {};
+        state.cursor = { mIdx: 0, qIdx: 0 };
+        saveState();
+        render(true);
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        showToast('正誤記録をクリアしました');
+      });
+      document.getElementById('reset-all-btn').addEventListener('click', () => {
+        state = createDefaultState();
+        saveState();
+        render(true);
+        resetModal.classList.add('hidden');
+        resetModal.classList.remove('flex');
+        showToast('初期状態にリセットしました');
+      });
+
+      // メンバーモーダルイベント
+      document.getElementById('member-modal-close').addEventListener('click', closeMemberModal);
+      document.getElementById('member-cancel-btn').addEventListener('click', closeMemberModal);
+      document.getElementById('member-save-btn').addEventListener('click', saveMemberFromModal);
+      memberMoveUpBtn.addEventListener('click', () => moveEditingMember(-1));
+      memberMoveDownBtn.addEventListener('click', () => moveEditingMember(1));
+      memberDeleteBtn.addEventListener('click', () => {
+        if (editingMemberIdx !== null) {
+          deleteMemberByIndex(editingMemberIdx);
+          closeMemberModal();
+        }
+      });
+
+      // 問題メモモーダルイベント
+      document.getElementById('question-modal-close').addEventListener('click', closeQuestionModal);
+      document.getElementById('question-cancel-btn').addEventListener('click', closeQuestionModal);
+      document.getElementById('question-save-btn').addEventListener('click', saveQuestionFromModal);
+      questionDeleteBtn.addEventListener('click', deleteQuestionFromModal);
+
+      // 下部タッチバーボタンイベント
+      document.querySelectorAll('[data-input-action]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const action = btn.getAttribute('data-input-action');
+          if (action === 'BACK') {
+            handleBackspaceOrDelete();
+          } else {
+            recordValueAndAdvance(action);
+          }
+        });
+      });
+
+      // 起動時チェック：同一タブで既に解除済みなら即座に開き、そうでなければロック画面を表示
+      let alreadyUnlocked = false;
+      try {
+        alreadyUnlocked = sessionStorage.getItem(UNLOCK_SESSION_KEY) === '1';
+      } catch (e) {}
+
+      if (alreadyUnlocked) {
+        unlockApplication();
+      } else {
+        setTimeout(() => lockPasswordInput.focus(), 50);
+      }
+    })();
+  </script>
+</body>
+</html>
